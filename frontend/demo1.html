@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StreamFlix - CNAI Streaming Platform Demo</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        .gcp-gradient {
+            background: linear-gradient(135deg, #4285f4 0%, #34a853 25%, #fbbc04 50%, #ea4335 75%, #4285f4 100%);
+        }
+        
+        .gcp-blue { background-color: #4285f4; }
+        .gcp-green { background-color: #34a853; }
+        .gcp-yellow { background-color: #fbbc04; }
+        .gcp-red { background-color: #ea4335; }
+        
+        .netflix-red { background-color: #e50914; }
+        
+        .glass-effect {
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .hero-gradient {
+            background: linear-gradient(45deg, rgba(66, 133, 244, 0.8), rgba(234, 67, 53, 0.8));
+        }
+        
+        .glow {
+            box-shadow: 0 0 20px rgba(229, 9, 20, 0.5);
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .movie-card:hover .movie-overlay {
+            opacity: 1;
+        }
+        
+        .movie-overlay {
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div id="root">Loading...</div>
+    
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        
+        // Demo Configuration - Mock Data
+        const DEMO_USERS = [
+            { id: 'U1', name: 'Tech Enthusiast', preferences: ['Action', 'Sci-Fi'] },
+            { id: 'U2', name: 'Romance Lover', preferences: ['Romance', 'Drama'] },
+            { id: 'U3', name: 'Thriller Fan', preferences: ['Horror', 'Thriller'] },
+            { id: 'U4', name: 'Comedy Central', preferences: ['Comedy', 'Adventure'] },
+            { id: 'U5', name: 'Diverse Viewer', preferences: ['All'] }
+        ];
+
+        const DEMO_MOVIES = [
+            { movie_id: 'M101', title: 'Quantum Nexus', genre: 'Action', year: 2024, rating: 8.7, duration: '2h 15m', description: 'A mind-bending action thriller that pushes the boundaries of reality with cutting-edge AI technology.', featured: true, popularity: 95, optimal_quality: '4K', estimated_buffer_rate: 0.01 },
+            { movie_id: 'M102', title: 'Eternal Hearts', genre: 'Romance', year: 2023, rating: 8.2, duration: '1h 58m', description: 'A timeless love story that transcends dimensions and explores human connection.', popularity: 87, optimal_quality: 'HD', estimated_buffer_rate: 0.02 },
+            { movie_id: 'M103', title: 'Stellar Odyssey', genre: 'Sci-Fi', year: 2024, rating: 9.1, duration: '2h 42m', description: 'An epic journey through the cosmos that redefines space exploration and human potential.', popularity: 98, optimal_quality: '4K', estimated_buffer_rate: 0.01 },
+            { movie_id: 'M104', title: 'Midnight Laughs', genre: 'Comedy', year: 2023, rating: 7.8, duration: '1h 32m', description: 'The funniest comedy of the year that will leave you in stitches with perfect timing.', popularity: 82, optimal_quality: 'HD', estimated_buffer_rate: 0.03 },
+            { movie_id: 'M105', title: 'Shadow Realm', genre: 'Horror', year: 2024, rating: 8.5, duration: '1h 47m', description: 'A terrifying descent into supernatural horror that challenges reality itself.', popularity: 91, optimal_quality: 'HD', estimated_buffer_rate: 0.02 },
+            { movie_id: 'M106', title: 'Life Unscripted', genre: 'Drama', year: 2023, rating: 8.9, duration: '2h 8m', description: 'A powerful drama about family, loss, and redemption in modern society.', popularity: 89, optimal_quality: '4K', estimated_buffer_rate: 0.01 },
+            { movie_id: 'M107', title: 'Velocity', genre: 'Thriller', year: 2024, rating: 8.3, duration: '1h 54m', description: 'A high-octane thriller that never slows down with pulse-pounding action.', popularity: 85, optimal_quality: 'HD', estimated_buffer_rate: 0.02 },
+            { movie_id: 'M108', title: 'Mystic Realms', genre: 'Fantasy', year: 2024, rating: 8.6, duration: '2h 28m', description: 'Enter a world where magic and reality collide in spectacular fashion.', popularity: 88, optimal_quality: '4K', estimated_buffer_rate: 0.01 }
+        ];
+
+        const GCP_SERVICES = {
+            vertexAI: { name: 'Vertex AI', icon: '🧠', color: 'gcp-blue', status: 'active' },
+            redis: { name: 'Redis Cache', icon: '⚡', color: 'gcp-red', status: 'active' },
+            bigQuery: { name: 'BigQuery', icon: '📊', color: 'gcp-yellow', status: 'active' },
+            pubSub: { name: 'Pub/Sub', icon: '📡', color: 'gcp-green', status: 'active' }
+        };
+
+        function App() {
+            const [selectedUser, setSelectedUser] = useState('U1');
+            const [selectedDevice, setSelectedDevice] = useState('desktop');
+            const [selectedBandwidth, setSelectedBandwidth] = useState(25);
+            const [movies, setMovies] = useState(DEMO_MOVIES);
+            const [recommendations, setRecommendations] = useState([]);
+            const [history, setHistory] = useState([]);
+            const [loading, setLoading] = useState(false);
+            const [realTimeEvents, setRealTimeEvents] = useState([]);
+            const [showArchitecture, setShowArchitecture] = useState(false);
+            const [showRealTimePanel, setShowRealTimePanel] = useState(false);
+            const [showAIPicks, setShowAIPicks] = useState(false);
+            const [showAnalytics, setShowAnalytics] = useState(false);
+
+            useEffect(() => {
+                loadRecommendations();
+                startRealTimeUpdates();
+            }, [selectedUser, selectedDevice, selectedBandwidth]);
+
+            const loadRecommendations = () => {
+                setLoading(true);
+                
+                // Simulate ML model processing
+                setTimeout(() => {
+                    const user = DEMO_USERS.find(u => u.id === selectedUser);
+                    
+                    // Generate QoE-optimized recommendations
+                    let filteredMovies = movies.filter(movie => 
+                        user.preferences.includes('All') || 
+                        user.preferences.includes(movie.genre)
+                    );
+                    
+                    // Apply QoE optimization based on bandwidth and device
+                    const optimizedRecs = filteredMovies.slice(0, 6).map(movie => {
+                        let quality, bufferRate;
+                        
+                        // Bandwidth-based quality
+                        if (selectedBandwidth < 5) {
+                            quality = "SD";
+                            bufferRate = 0.08;
+                        } else if (selectedBandwidth < 15) {
+                            quality = "HD";
+                            bufferRate = 0.03;
+                        } else {
+                            quality = "4K";
+                            bufferRate = 0.01;
+                        }
+                        
+                        // Device optimization
+                        if (selectedDevice === "mobile" && quality === "4K") {
+                            quality = "HD";
+                        }
+                        
+                        return {
+                            ...movie,
+                            optimal_quality: quality,
+                            estimated_buffer_rate: bufferRate,
+                            confidence: Math.random() * 20 + 80,
+                            aiSource: true
+                        };
+                    });
+                    
+                    setRecommendations(optimizedRecs);
+                    
+                    // Generate viewing history
+                    const mockHistory = Array.from({ length: 8 }, (_, i) => ({
+                        movie_id: movies[Math.floor(Math.random() * movies.length)].movie_id,
+                        title: movies[Math.floor(Math.random() * movies.length)].title,
+                        watched_at: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toLocaleDateString(),
+                        rating: Math.floor(Math.random() * 5) + 1
+                    }));
+                    setHistory(mockHistory);
+                    
+                    setLoading(false);
+                }, 1000);
+            };
+
+            const startRealTimeUpdates = () => {
+                const interval = setInterval(() => {
+                    const events = [
+                        'New user joined from California',
+                        'High-definition stream started',
+                        'ML model updated preferences',
+                        'Cache hit rate: 94.2%',
+                        'Bandwidth optimization applied',
+                        'Quality adjusted to 4K',
+                        'User engagement increased 15%',
+                        'Collaborative filtering updated'
+                    ];
+                    
+                    const newEvent = {
+                        id: Date.now(),
+                        message: events[Math.floor(Math.random() * events.length)],
+                        timestamp: new Date().toLocaleTimeString(),
+                        type: ['info', 'success', 'warning'][Math.floor(Math.random() * 3)]
+                    };
+                    
+                    setRealTimeEvents(prev => [newEvent, ...prev.slice(0, 19)]);
+                }, 2000);
+                
+                return () => clearInterval(interval);
+            };
+
+            const handleMovieAction = (movieId, action) => {
+                console.log(`🎬 ${action.toUpperCase()}: ${movieId} (${selectedDevice}, ${selectedBandwidth}Mbps)`);
+                
+                const event = {
+                    user_id: selectedUser,
+                    movie_id: movieId,
+                    event_type: action,
+                    device_type: selectedDevice,
+                    bandwidth_mbps: selectedBandwidth,
+                    quality: selectedBandwidth > 15 ? '4K' : selectedBandwidth > 5 ? 'HD' : 'SD'
+                };
+                
+                // Add to real-time events
+                const actionEvent = {
+                    id: Date.now(),
+                    message: `${action.toUpperCase()} action on ${movieId} (${event.quality})`,
+                    timestamp: new Date().toLocaleTimeString(),
+                    type: 'success'
+                };
+                setRealTimeEvents(prev => [actionEvent, ...prev.slice(0, 19)]);
+                
+                // Simulate recommendation refresh
+                if (action === 'like') {
+                    loadRecommendations();
+                }
+            };
+
+            // Components
+            const GCPServiceBadge = ({ service, metric, value }) => {
+                const serviceInfo = GCP_SERVICES[service];
+                return (
+                    <div className={`${serviceInfo.color} text-white px-3 py-1 rounded text-sm font-medium flex items-center gap-2`}>
+                        <span>{serviceInfo.icon}</span>
+                        <span>{metric}: {value}</span>
+                    </div>
+                );
+            };
+
+            const MovieCard = ({ movie, showActions = true, isRecommendation = false, size = 'normal' }) => {
+                const cardWidth = size === 'large' ? 'w-80' : 'w-64';
+                const cardHeight = size === 'large' ? 'h-44' : 'h-36';
+                
+                return (
+                    <div className={`${cardWidth} ${cardHeight} relative rounded-lg overflow-hidden movie-card cursor-pointer bg-gradient-to-br from-gray-800 to-gray-900`}>
+                        <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
+                        
+                        {isRecommendation && (
+                            <div className="absolute top-2 right-2 z-30 flex gap-1">
+                                <div className="bg-green-500 text-white text-xs px-2 py-1 rounded">AI</div>
+                                <div className="bg-blue-500 text-white text-xs px-2 py-1 rounded">{movie.optimal_quality}</div>
+                            </div>
+                        )}
+                        
+                        <div className="movie-overlay absolute inset-0 glass-effect p-4 flex flex-col justify-end z-20">
+                            <h3 className="text-white font-bold text-lg mb-2">{movie.title}</h3>
+                            <div className="flex items-center gap-2 mb-3">
+                                <span className="bg-yellow-500 text-black px-2 py-1 rounded text-sm font-bold">
+                                    ⭐ {movie.rating}
+                                </span>
+                                <span className="text-gray-300 text-sm">{movie.year}</span>
+                                <span className="text-gray-300 text-sm">{movie.genre}</span>
+                            </div>
+                            
+                            {isRecommendation && (
+                                <div className="mb-3 text-xs text-gray-300">
+                                    <div>Quality: {movie.optimal_quality} | Buffer: {(movie.estimated_buffer_rate * 100).toFixed(1)}%</div>
+                                    <div>Confidence: {movie.confidence?.toFixed(0)}%</div>
+                                </div>
+                            )}
+                            
+                            {showActions && (
+                                <div className="flex gap-2">
+                                    <button 
+                                        onClick={() => handleMovieAction(movie.movie_id, 'play')}
+                                        className="netflix-red text-white px-3 py-1 rounded text-sm hover:opacity-80 transition-opacity"
+                                    >
+                                        <i className="fas fa-play mr-1"></i>Play
+                                    </button>
+                                    <button 
+                                        onClick={() => handleMovieAction(movie.movie_id, 'like')}
+                                        className="bg-gray-600 text-white px-3 py-1 rounded text-sm hover:bg-gray-500 transition-colors"
+                                    >
+                                        <i className="fas fa-thumbs-up mr-1"></i>Like
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                );
+            };
+
+            const MovieRow = ({ title, movies, serviceInfo, isRecommendation = false }) => (
+                <div className="mb-8">
+                    <div className="flex items-center justify-between mb-4">
+                        <h2 className="text-2xl font-bold text-white">{title}</h2>
+                        {serviceInfo && (
+                            <GCPServiceBadge 
+                                service={serviceInfo.service} 
+                                metric={serviceInfo.metric} 
+                                value={serviceInfo.value} 
+                            />
+                        )}
+                    </div>
+                    <div className="flex gap-4 overflow-x-auto pb-4">
+                        {movies.map(movie => (
+                            <MovieCard 
+                                key={movie.movie_id} 
+                                movie={movie} 
+                                isRecommendation={isRecommendation}
+                            />
+                        ))}
+                    </div>
+                </div>
+            );
+
+            const HeroBanner = () => {
+                const featuredMovie = movies.find(m => m.featured) || movies[0];
+                
+                return (
+                    <div className="relative h-screen overflow-hidden">
+                        <div className="absolute inset-0 gcp-gradient">
+                            <div className="absolute inset-0 bg-black opacity-60"></div>
+                        </div>
+                        
+                        <div className="hero-gradient absolute inset-0"></div>
+                        
+                        <div className="relative z-15 flex items-center h-full max-w-7xl mx-auto px-4">
+                            <div className="max-w-3xl">
+                                <div className="flex gap-2 mb-4 flex-wrap">
+                                    <GCPServiceBadge service="vertexAI" metric="AI Match" value="94.7%" />
+                                    <GCPServiceBadge service="redis" metric="Cache" value="<1ms" />
+                                </div>
+                                
+                                <h1 className="text-6xl md:text-8xl font-black mb-6 bg-gradient-to-r from-white via-blue-200 to-purple-200 bg-clip-text text-transparent">
+                                    {featuredMovie.title}
+                                </h1>
+                                
+                                <div className="flex items-center gap-4 mb-6 flex-wrap">
+                                    <span className="bg-yellow-500 text-black px-3 py-1 rounded font-bold">
+                                        ⭐ {featuredMovie.rating}
+                                    </span>
+                                    <span className="text-white text-lg">{featuredMovie.year}</span>
+                                    <span className="text-gray-300 text-lg">{featuredMovie.duration}</span>
+                                    <span className="bg-blue-500 text-white px-3 py-1 rounded text-sm">
+                                        {featuredMovie.optimal_quality}
+                                    </span>
+                                </div>
+                                
+                                <p className="text-xl text-gray-200 mb-8 leading-relaxed">
+                                    {featuredMovie.description}
+                                </p>
+                                
+                                <div className="flex gap-4 flex-wrap">
+                                    <button 
+                                        onClick={() => handleMovieAction(featuredMovie.movie_id, 'play')}
+                                        className="netflix-red text-white px-8 py-4 rounded-lg font-semibold text-lg flex items-center gap-3 hover:scale-105 transition-transform glow"
+                                    >
+                                        <i className="fas fa-play"></i>
+                                        Play Now
+                                        <span className="text-xs bg-white bg-opacity-20 px-2 py-1 rounded">Redis</span>
+                                    </button>
+                                    <button 
+                                        onClick={() => handleMovieAction(featuredMovie.movie_id, 'like')}
+                                        className="gcp-blue text-white px-8 py-4 rounded-lg font-semibold text-lg flex items-center gap-3 hover:scale-105 transition-transform"
+                                    >
+                                        <i className="fas fa-plus"></i>
+                                        AI Recommend
+                                        <span className="text-xs bg-white bg-opacity-20 px-2 py-1 rounded">Vertex AI</span>
+                                    </button>
+                                    <button
+                                        onClick={() => setShowArchitecture(true)}
+                                        className="bg-gray-700 bg-opacity-80 text-white px-6 py-4 rounded-lg font-semibold hover:bg-opacity-100 transition-all flex items-center gap-2"
+                                    >
+                                        <i className="fas fa-sitemap"></i>
+                                        View Architecture
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="min-h-screen bg-black text-white">
+                    {/* Header */}
+                    <header className="fixed top-0 w-full z-50 glass-effect transition-all duration-300">
+                        <div className="max-w-7xl mx-auto px-4 py-4">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-6">
+                                    <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
+                                        StreamFlix
+                                    </h1>
+                                    <div className="text-sm bg-green-500 text-white px-3 py-1 rounded-full flex items-center gap-2">
+                                        <div className="w-2 h-2 bg-green-300 rounded-full animate-pulse"></div>
+                                        DEMO MODE
+                                    </div>
+                                </div>
+                                
+                                <div className="flex items-center gap-4">
+                                    <GCPServiceBadge service="redis" metric="Response" value="0.8ms" />
+                                    
+                                    <select
+                                        value={selectedUser}
+                                        onChange={(e) => setSelectedUser(e.target.value)}
+                                        className="bg-gray-800 border border-gray-600 rounded px-3 py-2 text-white text-sm"
+                                        title="Select User Profile"
+                                    >
+                                        {DEMO_USERS.map(user => (
+                                            <option key={user.id} value={user.id}>{user.name}</option>
+                                        ))}
+                                    </select>
+                                    
+                                    <select
+                                        value={selectedDevice}
+                                        onChange={(e) => setSelectedDevice(e.target.value)}
+                                        className="bg-gray-800 border border-gray-600 rounded px-3 py-2 text-white text-sm"
+                                        title="Device Type"
+                                    >
+                                        <option value="desktop">🖥️ Desktop</option>
+                                        <option value="mobile">📱 Mobile</option>
+                                        <option value="tablet">📱 Tablet</option>
+                                        <option value="tv">📺 Smart TV</option>
+                                    </select>
+                                    
+                                    <select
+                                        value={selectedBandwidth}
+                                        onChange={(e) => setSelectedBandwidth(parseFloat(e.target.value))}
+                                        className="bg-gray-800 border border-gray-600 rounded px-3 py-2 text-white text-sm"
+                                        title="Bandwidth Speed"
+                                    >
+                                        <option value="2">🐌 2 Mbps (SD)</option>
+                                        <option value="5">📶 5 Mbps (HD)</option>
+                                        <option value="10">📶 10 Mbps (HD+)</option>
+                                        <option value="25">⚡ 25 Mbps (4K)</option>
+                                        <option value="50">🚀 50 Mbps (4K+)</option>
+                                        <option value="100">🚀 100 Mbps (Ultra)</option>
+                                    </select>
+                                    
+                                    <button
+                                        onClick={loadRecommendations}
+                                        disabled={loading}
+                                        className="gcp-blue hover:opacity-90 px-4 py-2 rounded transition-all disabled:opacity-50 text-sm"
+                                        title="Refresh recommendations"
+                                    >
+                                        {loading ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-sync"></i>}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Hero Banner */}
+                    <HeroBanner />
+
+                    {/* Content Rows */}
+                    <div className="relative z-5 -mt-32 pb-20">
+                        {/* AI Recommendations */}
+                        <MovieRow 
+                            title="🧠 AI-Powered Recommendations" 
+                            movies={recommendations} 
+                            isRecommendation={true}
+                            serviceInfo={{ service: 'vertexAI', metric: 'Accuracy', value: '94.7%' }}
+                        />
+
+                        {/* Trending */}
+                        <MovieRow 
+                            title="🔥 Trending Now" 
+                            movies={movies.slice(0, 6)}
+                            serviceInfo={{ service: 'bigQuery', metric: 'Analysis', value: 'Live' }}
+                        />
+
+                        {/* Genre-based rows */}
+                        <MovieRow 
+                            title="💥 Action & Adventure" 
+                            movies={movies.filter(m => m.genre === 'Action' || m.genre === 'Adventure')}
+                            serviceInfo={{ service: 'pubSub', metric: 'Events', value: '8.5k/min' }}
+                        />
+
+                        <MovieRow 
+                            title="🚀 Sci-Fi Universe" 
+                            movies={movies.filter(m => m.genre === 'Sci-Fi')}
+                            serviceInfo={{ service: 'redis', metric: 'Cache Hit', value: '96.2%' }}
+                        />
+                    </div>
+
+                    {/* Quality Optimization Info */}
+                    <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-gradient-to-r from-blue-900 via-purple-900 to-red-900 rounded-xl p-6 z-40 border border-white border-opacity-20 max-w-4xl">
+                        <div className="text-center">
+                            <h3 className="text-lg font-bold mb-2">🎯 QoE Optimization Active</h3>
+                            <div className="flex justify-center gap-6 text-sm">
+                                <div>Device: <span className="text-blue-300">{selectedDevice}</span></div>
+                                <div>Bandwidth: <span className="text-green-300">{selectedBandwidth} Mbps</span></div>
+                                <div>Quality: <span className="text-yellow-300">
+                                    {selectedBandwidth >= 25 ? '4K' : selectedBandwidth >= 5 ? 'HD' : 'SD'}
+                                </span></div>
+                                <div>Buffer Rate: <span className="text-red-300">
+                                    {selectedBandwidth >= 25 ? '1%' : selectedBandwidth >= 5 ? '3%' : '8%'}
+                                </span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Real-time Events Panel */}
+                    <div className="fixed right-4 top-24 w-80 max-h-[calc(100vh-200px)] bg-gray-900 bg-opacity-95 rounded-lg backdrop-blur-lg border border-gray-700 z-40">
+                        <div className="p-4 border-b border-gray-700">
+                            <h3 className="font-bold text-lg flex items-center gap-2">
+                                <div className="w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>
+                                Real-time Events
+                            </h3>
+                        </div>
+                        <div className="max-h-80 overflow-y-auto p-4">
+                            {realTimeEvents.map(event => (
+                                <div key={event.id} className="mb-3 text-sm">
+                                    <div className={`inline-block w-2 h-2 rounded-full mr-2 ${
+                                        event.type === 'success' ? 'bg-green-400' :
+                                        event.type === 'warning' ? 'bg-yellow-400' : 'bg-blue-400'
+                                    }`}></div>
+                                    <span className="text-gray-300 text-xs">{event.timestamp}</span>
+                                    <p className="text-white mt-1">{event.message}</p>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {loading && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
+                            <div className="text-center">
+                                <div className="text-6xl mb-4">🧠</div>
+                                <div className="text-xl font-semibold mb-2">AI Processing...</div>
+                                <div className="text-gray-400">Optimizing recommendations for {selectedDevice} at {selectedBandwidth}Mbps</div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // Render the app
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

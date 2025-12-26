@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Frontend Test</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root">Loading...</div>
+    
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        
+        function TestApp() {
+            const [message, setMessage] = useState('Hello World!');
+            const [apiStatus, setApiStatus] = useState('testing');
+            
+            useEffect(() => {
+                // Test API connection
+                fetch('http://localhost:8001/health')
+                    .then(response => response.json())
+                    .then(data => {
+                        setApiStatus('connected');
+                        setMessage(`API Connected: ${data.status}`);
+                    })
+                    .catch(error => {
+                        setApiStatus('error');
+                        setMessage(`API Error: ${error.message}`);
+                    });
+            }, []);
+            
+            return (
+                <div className="min-h-screen bg-gray-900 text-white p-8">
+                    <h1 className="text-4xl font-bold mb-8">Frontend Test</h1>
+                    
+                    <div className="bg-gray-800 p-6 rounded-lg">
+                        <h2 className="text-2xl mb-4">Status Check</h2>
+                        <p className="text-lg">
+                            <span className={`inline-block w-3 h-3 rounded-full mr-2 ${
+                                apiStatus === 'connected' ? 'bg-green-500' : 
+                                apiStatus === 'error' ? 'bg-red-500' : 'bg-yellow-500'
+                            }`}></span>
+                            {message}
+                        </p>
+                        
+                        <div className="mt-4">
+                            <p>React: ✅ Working</p>
+                            <p>Tailwind: ✅ Working</p>
+                            <p>Babel: ✅ Working</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+        
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<TestApp />);
+    </script>
+</body>
+</html>

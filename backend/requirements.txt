@@ -1,0 +1,11 @@
+fastapi==0.104.1
+uvicorn==0.24.0
+kafka-python==2.0.2
+redis==5.0.1
+google-cloud-bigquery==3.13.0
+google-cloud-aiplatform==1.38.1
+google-auth==2.25.2
+pydantic==2.5.2
+python-multipart==0.0.6
+requests==2.31.0
+python-dotenv==1.0.0

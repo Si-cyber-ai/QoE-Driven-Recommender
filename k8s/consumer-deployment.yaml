@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-consumer
+  namespace: streaming-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kafka-consumer
+  template:
+    metadata:
+      labels:
+        app: kafka-consumer
+    spec:
+      containers:
+      - name: consumer
+        image: gcr.io/PROJECT_ID/kafka-consumer:latest
+        env:
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          value: "streaming-kafka-kafka-bootstrap:9092"
+        - name: REDIS_HOST
+          value: "redis-service"
+        - name: MONGODB_HOST
+          value: "mongodb-service"
+        - name: GCP_PROJECT_ID
+          valueFrom:
+            secretKeyRef:
+              name: gcp-credentials
+              key: project_id
+        resources:
+          requests:
+            memory: 256Mi
+            cpu: 125m
+          limits:
+            memory: 512Mi
+            cpu: 250m
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gcp-credentials
+  namespace: streaming-platform
+type: Opaque
+data:
+  project_id: c3RyZWFtaW5nLXBsYXRmb3JtLWRlbW8=  # base64 encoded project ID

@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StreamFlix - GCP-Powered Streaming Platform Demo</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        
+        body { 
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: #0f0f0f;
+            color: #ffffff;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+        
+        .hero-gradient {
+            background: linear-gradient(180deg, rgba(15,15,15,0) 0%, rgba(15,15,15,0.8) 70%, rgba(15,15,15,1) 100%);
+        }
+        
+        .movie-row {
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+        
+        .movie-row::-webkit-scrollbar {
+            display: none;
+        }
+        
+        .movie-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        }
+        
+        .movie-card:hover {
+            transform: scale(1.05) translateY(-10px);
+            z-index: 10;
+        }
+        
+        .movie-card:hover .movie-overlay {
+            opacity: 1;
+        }
+        
+        .movie-overlay {
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        .glass-effect {
+            backdrop-filter: blur(20px);
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .gcp-gradient {
+            background: linear-gradient(135deg, #4285f4 0%, #34a853 25%, #fbbc05 50%, #ea4335 75%, #9c27b0 100%);
+        }
+        
+        .netflix-red { background: #e50914; }
+        .netflix-red:hover { background: #f40612; }
+        
+        .gcp-blue { background: #4285f4; }
+        .gcp-green { background: #34a853; }
+        .gcp-yellow { background: #fbbc05; color: #000; }
+        .gcp-red { background: #ea4335; }
+        
+        .scroll-container {
+            scrollbar-width: thin;
+            scrollbar-color: #333 transparent;
+        }
+        
+        .scroll-container::-webkit-scrollbar {
+            height: 6px;
+        }
+        
+        .scroll-container::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        
+        .scroll-container::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 3px;
+        }
+        
+        .scroll-container::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.6s ease-in-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .shimmer {
+            background: linear-gradient(90deg, #1a1a1a 25%, #2a2a2a 50%, #1a1a1a 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .glow {
+            box-shadow: 0 0 20px rgba(66, 133, 244, 0.3);
+        }
+        
+        .service-indicator {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+        
+        .real-time-data {
+            animation: slideInRight 0.5s ease-out;
+        }
+        
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        .floating-card {
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .data-flow {
+            background: linear-gradient(90deg, transparent, rgba(66, 133, 244, 0.3), transparent);
+            animation: dataFlow 2s linear infinite;
+        }
+        
+        @keyframes dataFlow {
+            0% { background-position: -100% 0; }
+            100% { background-position: 100% 0; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // API Configuration
+        const API_ENDPOINT = 'http://localhost:8001';
+
+        // API Status
+        let apiStatus = 'unknown';
+        let lastApiCall = null;
+
+        // API Functions
+        const checkApiHealth = async () => {
+            try {
+                const response = await fetch(`${API_ENDPOINT}/health`);
+                if (response.ok) {
+                    apiStatus = 'connected';
+                    console.log('✅ Backend API connected');
+                    return true;
+                } else {
+                    apiStatus = 'error';
+                    console.log('❌ Backend API error');
+                    return false;
+                }
+            } catch (error) {
+                apiStatus = 'disconnected';
+                console.log('⚠️ Backend API disconnected - using mock data');
+                return false;
+            }
+        };
+
+        const fetchRecommendations = async (userId, deviceType = 'desktop', bandwidthMbps = 25.0) => {
+            try {
+                console.log(`🔄 Fetching recommendations for ${userId} (${deviceType}, ${bandwidthMbps}Mbps)`);
+                const response = await fetch(`${API_ENDPOINT}/recommendations/${userId}?device_type=${deviceType}&bandwidth_mbps=${bandwidthMbps}&num_recommendations=6`);
+                if (!response.ok) throw new Error('API call failed');
+                const data = await response.json();
+                lastApiCall = new Date().toLocaleTimeString();
+                console.log('✅ Real recommendations received:', data.recommendations.length, 'items');
+                return data.recommendations || [];
+            } catch (error) {
+                console.error('❌ Failed to fetch recommendations:', error);
+                return null; // Return null to use mock data
+            }
+        };
+
+        const logUserEvent = async (event) => {
+            try {
+                await fetch(`${API_ENDPOINT}/events`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(event)
+                });
+            } catch (error) {
+                console.error('Failed to log event:', error);
+            }
+        };
+
+        // Real API users and live data
+        const API_USERS = [
+            { id: 'U1', name: 'Tech Enthusiast', preferences: ['Action', 'Sci-Fi'] },
+            { id: 'U2', name: 'Romance Lover', preferences: ['Romance', 'Drama'] },
+            { id: 'U3', name: 'Thriller Fan', preferences: ['Horror', 'Thriller'] },
+            { id: 'U4', name: 'Comedy Central', preferences: ['Comedy', 'Adventure'] },
+            { id: 'U5', name: 'Diverse Viewer', preferences: ['All'] }
+        ];
+
+        const GCP_SERVICES = {
+            vertexAI: { name: 'Vertex AI', icon: '🧠', color: 'gcp-blue', status: 'active' },
+            redis: { name: 'Redis Cache', icon: '⚡', color: 'gcp-red', status: 'active' },
+            bigQuery: { name: 'BigQuery', icon: '📊', color: 'gcp-yellow', status: 'active' },
+            pubSub: { name: 'Pub/Sub', icon: '📡', color: 'gcp-green', status: 'active' }
+        };
+
+        function App() {
+            const [selectedUser, setSelectedUser] = useState('U1');
+            const [selectedDevice, setSelectedDevice] = useState('desktop');
+            const [selectedBandwidth, setSelectedBandwidth] = useState(25);
+            const [movies, setMovies] = useState([]);
+            const [recommendations, setRecommendations] = useState([]);
+            const [history, setHistory] = useState([]);
+            const [loading, setLoading] = useState(false);
+            const [realTimeEvents, setRealTimeEvents] = useState([]);
+            const [showArchitecture, setShowArchitecture] = useState(false);
+            const [showRealTimePanel, setShowRealTimePanel] = useState(false);
+            const [showAIPicks, setShowAIPicks] = useState(false);
+            const [showAnalytics, setShowAnalytics] = useState(false);
+            const [analyticsData, setAnalyticsData] = useState({
+                totalViews: 2547832,
+                activeUsers: 15847,
+                averageRating: 8.3,
+                totalWatchTime: 1200000, // in minutes
+                genreStats: {
+                    'Action': { views: 892345, percentage: 35 },
+                    'Sci-Fi': { views: 712756, percentage: 28 },
+                    'Drama': { views: 560523, percentage: 22 },
+                    'Comedy': { views: 382208, percentage: 15 }
+                },
+                peakHours: [
+                    { hour: '19:00-20:00', users: 12300 },
+                    { hour: '20:00-21:00', users: 15800 },
+                    { hour: '21:00-22:00', users: 18200 },
+                    { hour: '22:00-23:00', users: 14100 }
+                ],
+                recentQueries: [],
+                userBehavior: {
+                    avgSessionDuration: 45, // minutes
+                    bounceRate: 23.5, // percentage
+                    returnUsers: 68.2 // percentage
+                }
+            });
+            const [queryHistory, setQueryHistory] = useState([]);
+            const [serviceMetrics, setServiceMetrics] = useState({
+                vertexAI: { latency: '45ms', accuracy: '94.7%', requests: 1247 },
+                redis: { hitRate: '96.2%', latency: '0.8ms', memory: '2.1GB' },
+                bigQuery: { queries: 342, dataProcessed: '15.2TB', cost: '$127.45' },
+                pubSub: { messages: 8542, topics: 12, subscriptions: 24 }
+            });
+
+            useEffect(() => {
+                // Check API health first
+                checkApiHealth().then(() => {
+                    loadUserData();
+                });
+                const cleanup = startRealTimeUpdates();
+                startBigQuerySimulation();
+                return cleanup;
+            }, [selectedUser, selectedDevice, selectedBandwidth]);
+
+            const loadUserData = async () => {
+                setLoading(true);
+                
+                const user = API_USERS.find(u => u.id === selectedUser);
+                
+                // Try to fetch real recommendations from API
+                const realRecommendations = await fetchRecommendations(
+                    selectedUser, 
+                    selectedDevice, 
+                    selectedBandwidth
+                );
+                
+                let finalRecommendations;
+                
+                if (realRecommendations && realRecommendations.length > 0) {
+                    // Use real API recommendations
+                    console.log('Using real API recommendations:', realRecommendations);
+                    finalRecommendations = realRecommendations.map(rec => {
+                        // Find matching movie in our mock data for display
+                        const mockMovie = movies.find(m => m.movie_id === rec.movie_id) || {
+                            movie_id: rec.movie_id,
+                            title: rec.title || `Movie ${rec.movie_id}`,
+                            genre: 'Action',
+                            year: 2024,
+                            rating: rec.score || 4.0,
+                            duration: '2h 0m',
+                            description: `AI-recommended content optimized for your ${selectedDevice} device (${rec.optimal_quality || 'HD'} quality)`,
+                            popularity: Math.round((rec.score || 4.0) * 20)
+                        };
+                        
+                        return {
+                            ...mockMovie,
+                            score: rec.score,
+                            confidence: (rec.score || 4.0) * 20,
+                            optimal_quality: rec.optimal_quality || 'HD',
+                            estimated_buffer_rate: rec.estimated_buffer_rate || 0.02,
+                            apiSource: true
+                        };
+                    });
+                } else {
+                    // No API data available - show loading or error state
+                    console.log('❌ API unavailable - no recommendations to display');
+                    finalRecommendations = [];
+                }
+                
+                setRecommendations(finalRecommendations);
+                
+                // Use API recommendations as movie database
+                if (finalRecommendations.length > 0) {
+                    setMovies(finalRecommendations);
+                }
+                
+                const mockHistory = Array.from({ length: 8 }, (_, i) => ({
+                    movie_id: finalRecommendations.length > 0 ? finalRecommendations[Math.floor(Math.random() * finalRecommendations.length)].movie_id : `M00${i}`,
+                    event_type: ['play', 'like', 'complete', 'pause'][Math.floor(Math.random() * 4)],
+                    timestamp: new Date(Date.now() - i * 3600000).toISOString(),
+                    service: ['vertexAI', 'redis', 'pubSub'][Math.floor(Math.random() * 3)]
+                }));
+                
+                setHistory(mockHistory);
+                setLoading(false);
+            };
+
+            const startRealTimeUpdates = () => {
+                const interval = setInterval(() => {
+                    const newEvent = {
+                        id: Date.now(),
+                        type: ['view', 'like', 'share', 'comment'][Math.floor(Math.random() * 4)],
+                        movie: movies[Math.floor(Math.random() * movies.length)].title,
+                        user: `User${Math.floor(Math.random() * 1000)}`,
+                        timestamp: new Date().toISOString(),
+                        service: 'pubSub'
+                    };
+                    
+                    setRealTimeEvents(prev => [newEvent, ...prev.slice(0, 9)]);
+                    
+                    setServiceMetrics(prev => ({
+                        ...prev,
+                        vertexAI: {
+                            ...prev.vertexAI,
+                            requests: prev.vertexAI.requests + Math.floor(Math.random() * 5)
+                        },
+                        pubSub: {
+                            ...prev.pubSub,
+                            messages: prev.pubSub.messages + Math.floor(Math.random() * 10)
+                        }
+                    }));
+                }, 3000);
+
+                return () => clearInterval(interval);
+            };
+
+            const startBigQuerySimulation = () => {
+                // Simulate BigQuery processing real-time data
+                const interval = setInterval(() => {
+                    // Simulate new data being processed by BigQuery
+                    const queries = [
+                        "SELECT genre, COUNT(*) as views FROM streaming_events WHERE timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 HOUR) GROUP BY genre",
+                        "SELECT user_id, AVG(watch_duration) as avg_duration FROM user_sessions WHERE DATE(session_start) = CURRENT_DATE() GROUP BY user_id",
+                        "SELECT movie_id, SUM(revenue) as total_revenue FROM transactions WHERE DATE(transaction_date) = CURRENT_DATE() GROUP BY movie_id ORDER BY total_revenue DESC LIMIT 10",
+                        "SELECT EXTRACT(HOUR FROM timestamp) as hour, COUNT(DISTINCT user_id) as active_users FROM streaming_events WHERE DATE(timestamp) = CURRENT_DATE() GROUP BY hour",
+                        "SELECT recommendation_model, accuracy_score FROM ml_model_performance WHERE model_date = CURRENT_DATE() ORDER BY accuracy_score DESC"
+                    ];
+
+                    const randomQuery = queries[Math.floor(Math.random() * queries.length)];
+                    const processingTime = Math.floor(Math.random() * 1500) + 200; // 200-1700ms
+                    const dataProcessed = (Math.random() * 100 + 10).toFixed(1); // 10-110 MB
+                    
+                    const newQuery = {
+                        id: Date.now(),
+                        query: randomQuery,
+                        status: 'completed',
+                        processingTime: processingTime + 'ms',
+                        dataProcessed: dataProcessed + ' MB',
+                        timestamp: new Date().toISOString(),
+                        rowsReturned: Math.floor(Math.random() * 10000) + 100
+                    };
+
+                    setQueryHistory(prev => [newQuery, ...prev.slice(0, 4)]);
+
+                    // Update analytics data based on "query results"
+                    setAnalyticsData(prev => ({
+                        ...prev,
+                        totalViews: prev.totalViews + Math.floor(Math.random() * 50),
+                        activeUsers: prev.activeUsers + Math.floor(Math.random() * 20) - 10,
+                    }));
+
+                    // Update service metrics
+                    setServiceMetrics(prev => ({
+                        ...prev,
+                        bigQuery: {
+                            ...prev.bigQuery,
+                            queries: prev.bigQuery.queries + 1,
+                            dataProcessed: (parseFloat(prev.bigQuery.dataProcessed) + parseFloat(dataProcessed)).toFixed(1) + 'TB'
+                        }
+                    }));
+                }, 5000); // Every 5 seconds
+
+                return () => clearInterval(interval);
+            };
+
+            const handleMovieAction = (movieId, eventType) => {
+                const serviceUsed = eventType === 'play' ? 'redis' : 
+                                  eventType === 'like' ? 'vertexAI' : 'pubSub';
+                
+                const newEvent = {
+                    movie_id: movieId,
+                    event_type: eventType,
+                    timestamp: new Date().toISOString(),
+                    service: serviceUsed
+                };
+                
+                // Log event to backend API
+                const apiEvent = {
+                    user_id: selectedUser,
+                    movie_id: movieId,
+                    event_type: eventType,
+                    device_type: selectedDevice,
+                    bandwidth_mbps: selectedBandwidth,
+                    rating: eventType === 'like' ? 4.5 : (eventType === 'dislike' ? 2.0 : null)
+                };
+                
+                logUserEvent(apiEvent);
+                
+                setHistory(prev => [newEvent, ...prev]);
+                
+                // Simulate BigQuery processing this event
+                const bigQueryEvent = {
+                    id: Date.now() + 1,
+                    query: `INSERT INTO streaming_events (user_id, movie_id, event_type, timestamp) VALUES ('${selectedUser}', '${movieId}', '${eventType}', CURRENT_TIMESTAMP())`,
+                    status: 'completed',
+                    processingTime: Math.floor(Math.random() * 200) + 50 + 'ms',
+                    dataProcessed: '0.1 MB',
+                    timestamp: new Date().toISOString(),
+                    rowsReturned: 1
+                };
+                
+                setQueryHistory(prev => [bigQueryEvent, ...prev.slice(0, 4)]);
+                
+                alert(`${eventType} action processed by ${GCP_SERVICES[serviceUsed].name} ${GCP_SERVICES[serviceUsed].icon}! Data logged to BigQuery.`);
+                
+                // Don't auto-reload data, just update the current state
+                // setTimeout(() => loadUserData(), 1000);
+            };
+
+            const GCPServiceBadge = ({ service, metric, value }) => (
+                <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold ${GCP_SERVICES[service].color}`}>
+                    <span>{GCP_SERVICES[service].icon}</span>
+                    <span>{metric}: {value}</span>
+                    <div className="w-2 h-2 bg-green-400 rounded-full pulse"></div>
+                </div>
+            );
+
+            const HeroBanner = () => {
+                const featuredMovie = movies.find(m => m.featured) || movies[0];
+                
+                return (
+                    <div className="relative h-screen overflow-hidden">
+                        <div className="absolute inset-0 gcp-gradient">
+                            <div className="absolute inset-0 bg-black opacity-60"></div>
+                        </div>
+                        
+                        <div className="hero-gradient absolute inset-0"></div>
+                        
+                        <div className="relative z-15 flex items-center h-full max-w-7xl mx-auto px-4">
+                            <div className="max-w-3xl">
+                                <div className="flex gap-2 mb-4 flex-wrap">
+                                    <GCPServiceBadge service="vertexAI" metric="AI Match" value="94.7%" />
+                                    <GCPServiceBadge service="redis" metric="Cache" value="<1ms" />
+                                </div>
+                                
+                                <h1 className="text-6xl md:text-8xl font-black mb-6 bg-gradient-to-r from-white via-blue-200 to-purple-200 bg-clip-text text-transparent">
+                                    {featuredMovie.title}
+                                </h1>
+                                
+                                <div className="flex items-center gap-4 mb-6 flex-wrap">
+                                    <span className="bg-yellow-500 text-black px-3 py-1 rounded font-bold">
+                                        ⭐ {featuredMovie.rating}
+                                    </span>
+                                    <span className="text-gray-300">{featuredMovie.year}</span>
+                                    <span className="text-gray-300">{featuredMovie.duration}</span>
+                                    <span className="gcp-red px-3 py-1 rounded text-sm font-semibold text-white">
+                                        {featuredMovie.genre}
+                                    </span>
+                                    <span className="bg-green-600 px-3 py-1 rounded text-sm font-semibold">
+                                        {featuredMovie.popularity}% Popular
+                                    </span>
+                                </div>
+                                
+                                <p className="text-xl text-gray-200 mb-8 leading-relaxed">
+                                    {featuredMovie.description}
+                                </p>
+                                
+                                <div className="flex gap-4 flex-wrap">
+                                    <button 
+                                        onClick={() => handleMovieAction(featuredMovie.movie_id, 'play')}
+                                        className="netflix-red text-white px-8 py-4 rounded-lg font-semibold text-lg flex items-center gap-3 hover:scale-105 transition-transform glow"
+                                    >
+                                        <i className="fas fa-play"></i>
+                                        Play Now
+                                        <span className="text-xs bg-white bg-opacity-20 px-2 py-1 rounded">Redis</span>
+                                    </button>
+                                    <button 
+                                        onClick={() => handleMovieAction(featuredMovie.movie_id, 'like')}
+                                        className="gcp-blue text-white px-8 py-4 rounded-lg font-semibold text-lg flex items-center gap-3 hover:scale-105 transition-transform"
+                                    >
+                                        <i className="fas fa-plus"></i>
+                                        AI Recommend
+                                        <span className="text-xs bg-white bg-opacity-20 px-2 py-1 rounded">Vertex AI</span>
+                                    </button>
+                                    <button
+                                        onClick={() => setShowArchitecture(true)}
+                                        className="bg-gray-700 bg-opacity-80 text-white px-6 py-4 rounded-lg font-semibold hover:bg-opacity-100 transition-all flex items-center gap-2"
+                                    >
+                                        <i className="fas fa-sitemap"></i>
+                                        View Architecture
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            const MovieCard = ({ movie, showActions = true, isRecommendation = false, size = 'normal' }) => {
+                const movieData = movies.find(m => m.movie_id === movie.movie_id) || movie;
+                const cardWidth = size === 'large' ? 'w-80' : 'w-64';
+                const cardHeight = size === 'large' ? 'h-44' : 'h-36';
+                
+                return (
+                    <div className={`${cardWidth} ${cardHeight} flex-shrink-0 movie-card relative group`}>
+                        <div className="relative w-full h-full rounded-lg overflow-hidden bg-gradient-to-br from-gray-800 to-gray-900 glow">
+                            {/* Service Indicators */}
+                            <div className="absolute top-2 right-2 z-30 flex gap-1">
+                                {isRecommendation && <div className="w-3 h-3 bg-blue-400 rounded-full pulse" title="Vertex AI"></div>}
+                                <div className="w-3 h-3 bg-red-400 rounded-full pulse" title="Redis Cache"></div>
+                            </div>
+                            
+                            <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent z-10"></div>
+                            
+                            {/* Movie Poster Placeholder */}
+                            <div className="w-full h-full bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-600 flex items-center justify-center">
+                                <div className="text-center">
+                                    <i className="fas fa-film text-4xl mb-2 opacity-60"></i>
+                                    <div className="text-sm font-bold px-2">{movieData.title}</div>
+                                </div>
+                            </div>
+                            
+                            {/* Movie Info Overlay */}
+                            <div className="movie-overlay absolute inset-0 glass-effect p-4 flex flex-col justify-end z-20">
+                                <h3 className="font-bold text-lg mb-2">{movieData.title}</h3>
+                                <div className="flex items-center gap-2 mb-2 flex-wrap">
+                                    <span className="bg-yellow-500 text-black px-2 py-1 rounded text-xs font-bold">
+                                        ⭐ {movieData.rating}
+                                    </span>
+                                    <span className="text-gray-300 text-sm">{movieData.year}</span>
+                                    <span className="bg-gray-700 px-2 py-1 rounded text-xs">{movieData.genre}</span>
+                                </div>
+                                {isRecommendation && (
+                                    <div className="text-blue-400 text-sm mb-2 flex items-center gap-1">
+                                        <i className="fas fa-brain"></i>
+                                        AI: {(movie.confidence || 90).toFixed(0)}% match
+                                    </div>
+                                )}
+                                {showActions && (
+                                    <div className="flex gap-2 flex-wrap">
+                                        <button
+                                            onClick={() => handleMovieAction(movie.movie_id, 'play')}
+                                            className="bg-white text-black px-4 py-2 rounded-full font-semibold text-sm hover:bg-gray-200 transition-colors flex items-center gap-2"
+                                        >
+                                            <i className="fas fa-play"></i>
+                                            Play
+                                        </button>
+                                        <button
+                                            onClick={() => handleMovieAction(movie.movie_id, 'like')}
+                                            className="gcp-blue text-white px-3 py-2 rounded-full hover:opacity-90 transition-colors"
+                                        >
+                                            <i className="fas fa-plus"></i>
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            const MovieRow = ({ title, movies: rowMovies, isRecommendation = false, serviceInfo }) => {
+                return (
+                    <div className="mb-8 fade-in">
+                        <div className="flex items-center justify-between mb-4 px-4">
+                            <h2 className="text-2xl font-bold flex items-center gap-3">
+                                {title}
+                                {serviceInfo && (
+                                    <GCPServiceBadge 
+                                        service={serviceInfo.service} 
+                                        metric={serviceInfo.metric} 
+                                        value={serviceInfo.value} 
+                                    />
+                                )}
+                            </h2>
+                        </div>
+                        <div className="movie-row flex gap-4 overflow-x-auto pb-4 px-4 scroll-container">
+                            {rowMovies.map((movie, index) => (
+                                <MovieCard 
+                                    key={index} 
+                                    movie={movie} 
+                                    showActions={true} 
+                                    isRecommendation={isRecommendation}
+                                />
+                            ))}
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="min-h-screen bg-black text-white">
+                    {/* Enhanced Header */}
+                    <header className="fixed top-0 w-full z-50 glass-effect transition-all duration-300">
+                        <div className="max-w-7xl mx-auto px-4 py-4">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-8">
+                                    <h1 className="text-3xl font-black bg-gradient-to-r from-red-600 via-blue-500 to-green-500 bg-clip-text text-transparent">
+                                        STREAMFLIX
+                                    </h1>
+                                    <nav className="hidden md:flex items-center gap-6">
+                                        <a href="#" className="hover:text-gray-300 transition-colors">Home</a>
+                                        <button 
+                                            onClick={() => setShowAIPicks(!showAIPicks)}
+                                            className="hover:text-gray-300 transition-colors cursor-pointer"
+                                        >
+                                            AI Picks
+                                        </button>
+                                        <button 
+                                            onClick={() => setShowAnalytics(!showAnalytics)}
+                                            className="hover:text-gray-300 transition-colors cursor-pointer"
+                                        >
+                                            Analytics
+                                        </button>
+                                    </nav>
+                                </div>
+                                <div className="flex items-center gap-4">
+                                    {/* API Status Indicator */}
+                                    <div className={`flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium ${
+                                        apiStatus === 'connected' ? 'bg-green-500 bg-opacity-20 text-green-400' :
+                                        apiStatus === 'error' ? 'bg-red-500 bg-opacity-20 text-red-400' :
+                                        apiStatus === 'disconnected' ? 'bg-yellow-500 bg-opacity-20 text-yellow-400' :
+                                        'bg-gray-500 bg-opacity-20 text-gray-400'
+                                    }`}>
+                                        <div className={`w-2 h-2 rounded-full ${
+                                            apiStatus === 'connected' ? 'bg-green-400 pulse' :
+                                            apiStatus === 'error' ? 'bg-red-400' :
+                                            apiStatus === 'disconnected' ? 'bg-yellow-400' :
+                                            'bg-gray-400'
+                                        }`}></div>
+                                        {apiStatus === 'connected' ? 'API Live' : 
+                                         apiStatus === 'error' ? 'API Error' :
+                                         apiStatus === 'disconnected' ? 'Mock Mode' : 'Connecting...'}
+                                        {lastApiCall && apiStatus === 'connected' && (
+                                            <span className="text-xs opacity-75">({lastApiCall})</span>
+                                        )}
+                                    </div>
+                                    <GCPServiceBadge service="redis" metric="Response" value="0.8ms" />
+                                    <select
+                                        value={selectedUser}
+                                        onChange={(e) => setSelectedUser(e.target.value)}
+                                        className="bg-gray-800 border border-gray-600 rounded px-3 py-2 text-white"
+                                        title="Select User Profile"
+                                    >
+                                        {API_USERS.map(user => (
+                                            <option key={user.id} value={user.id}>{user.name}</option>
+                                        ))}
+                                    </select>
+                                    
+                                    <select
+                                        value={selectedDevice}
+                                        onChange={(e) => setSelectedDevice(e.target.value)}
+                                        className="bg-gray-800 border border-gray-600 rounded px-3 py-2 text-white"
+                                        title="Device Type"
+                                    >
+                                        <option value="desktop">🖥️ Desktop</option>
+                                        <option value="mobile">📱 Mobile</option>
+                                        <option value="tablet">📱 Tablet</option>
+                                        <option value="tv">📺 Smart TV</option>
+                                    </select>
+                                    
+                                    <select
+                                        value={selectedBandwidth}
+                                        onChange={(e) => setSelectedBandwidth(parseFloat(e.target.value))}
+                                        className="bg-gray-800 border border-gray-600 rounded px-3 py-2 text-white"
+                                        title="Bandwidth Speed"
+                                    >
+                                        <option value="2">🐌 2 Mbps (SD)</option>
+                                        <option value="5">📶 5 Mbps (HD)</option>
+                                        <option value="10">📶 10 Mbps (HD+)</option>
+                                        <option value="25">⚡ 25 Mbps (4K)</option>
+                                        <option value="50">🚀 50 Mbps (4K+)</option>
+                                        <option value="100">🚀 100 Mbps (Ultra)</option>
+                                    </select>
+                                    <button
+                                        onClick={loadUserData}
+                                        disabled={loading}
+                                        className="gcp-blue hover:opacity-90 px-4 py-2 rounded transition-all disabled:opacity-50"
+                                        title="Refresh recommendations from API"
+                                    >
+                                        {loading ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-sync"></i>}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Hero Banner */}
+                    <HeroBanner />
+
+                    {/* Content Rows */}
+                    <div className="relative z-5 -mt-32 pb-20">
+                        {/* AI Recommendations */}
+                        {recommendations.length > 0 && (
+                            <MovieRow 
+                                title="🧠 AI-Powered Recommendations" 
+                                movies={recommendations} 
+                                isRecommendation={true}
+                                serviceInfo={{ service: 'vertexAI', metric: 'Accuracy', value: '94.7%' }}
+                            />
+                        )}
+
+                        {/* Trending */}
+                        <MovieRow 
+                            title="🔥 Trending Now" 
+                            movies={movies.slice(0, 6)}
+                            serviceInfo={{ service: 'bigQuery', metric: 'Analysis', value: 'Live' }}
+                        />
+
+                        {/* Genre-based rows */}
+                        <MovieRow 
+                            title="💥 Action & Adventure" 
+                            movies={movies.filter(m => m.genre === 'Action' || m.genre === 'Adventure')}
+                            serviceInfo={{ service: 'pubSub', metric: 'Events', value: '8.5k/min' }}
+                        />
+
+                        <MovieRow 
+                            title="🚀 Sci-Fi Spectaculars" 
+                            movies={movies.filter(m => m.genre === 'Sci-Fi')}
+                            serviceInfo={{ service: 'redis', metric: 'Cache Hit', value: '96.2%' }}
+                        />
+                    </div>
+
+                    {/* Real-time Events Toggle Button */}
+                    <div className="fixed left-4 top-32 z-50">
+                        <button 
+                            onClick={() => setShowRealTimePanel(!showRealTimePanel)}
+                            className="w-12 h-12 bg-green-500 hover:bg-green-400 rounded-full flex items-center justify-center shadow-lg transition-all duration-300 pulse glow"
+                            title="Real-time Events (Pub/Sub)"
+                        >
+                            <span className="text-xl">📡</span>
+                            {realTimeEvents.length > 0 && (
+                                <div className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center">
+                                    <span className="text-xs font-bold text-white">{realTimeEvents.length > 9 ? '9+' : realTimeEvents.length}</span>
+                                </div>
+                            )}
+                        </button>
+                    </div>
+
+                    {/* Real-time Events Panel */}
+                    {showRealTimePanel && (
+                        <div className="fixed left-4 top-48 w-80 max-h-[calc(100vh-300px)] bg-gray-900 bg-opacity-95 rounded-lg backdrop-blur-lg border border-gray-700 z-40 fade-in">
+                            <div className="p-4 border-b border-gray-700 flex items-center justify-between">
+                                <h3 className="font-semibold flex items-center gap-2">
+                                    <span className="text-green-400">📡</span>
+                                    Real-time Events (Pub/Sub)
+                                    <div className="w-2 h-2 bg-green-400 rounded-full pulse"></div>
+                                </h3>
+                                <button 
+                                    onClick={() => setShowRealTimePanel(false)}
+                                    className="text-gray-400 hover:text-white transition-colors"
+                                >
+                                    <i className="fas fa-times"></i>
+                                </button>
+                            </div>
+                            <div className="max-h-64 overflow-y-auto scroll-container">
+                                {realTimeEvents.length > 0 ? realTimeEvents.map((event, index) => (
+                                    <div key={event.id} className="p-3 border-b border-gray-800 hover:bg-gray-800 transition-colors real-time-data">
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <div className="font-medium text-sm">{event.movie}</div>
+                                                <div className="text-xs text-gray-400">
+                                                    {event.user} • {event.type}
+                                                </div>
+                                            </div>
+                                            <div className="text-xs text-green-400">Live</div>
+                                        </div>
+                                    </div>
+                                )) : (
+                                    <div className="p-4 text-gray-400 text-center text-sm">
+                                        Waiting for real-time events...
+                                    </div>
+                                )}
+                            </div>
+                            
+                            <div className="p-4 border-t border-gray-700">
+                                <div className="grid grid-cols-2 gap-2 text-xs">
+                                    <div className="text-center">
+                                        <div className="font-bold text-blue-400">{serviceMetrics.pubSub.messages}</div>
+                                        <div className="text-gray-400">Messages/hr</div>
+                                    </div>
+                                    <div className="text-center">
+                                        <div className="font-bold text-green-400">{serviceMetrics.vertexAI.requests}</div>
+                                        <div className="text-gray-400">AI Requests</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* AI Picks Modal */}
+                    {showAIPicks && (
+                        <div className="fixed inset-0 bg-black bg-opacity-90 z-50 flex items-center justify-center p-4">
+                            <div className="bg-gray-900 rounded-2xl p-8 max-w-4xl w-full max-h-[90vh] overflow-auto">
+                                <div className="flex justify-between items-center mb-6">
+                                    <h2 className="text-3xl font-bold flex items-center gap-3">
+                                        <span className="text-4xl">🧠</span>
+                                        AI-Powered Recommendations
+                                        <GCPServiceBadge service="vertexAI" metric="Accuracy" value="94.7%" />
+                                    </h2>
+                                    <button
+                                        onClick={() => setShowAIPicks(false)}
+                                        className="text-gray-400 hover:text-white text-2xl"
+                                    >
+                                        ×
+                                    </button>
+                                </div>
+                                
+                                <div className="mb-6">
+                                    <h3 className="text-xl font-semibold mb-4">Personalized for {API_USERS.find(u => u.id === selectedUser)?.name}</h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                        {recommendations.map((movie, index) => (
+                                            <div key={movie.movie_id} className="bg-gray-800 rounded-lg p-4">
+                                                <div className="w-full h-32 bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-600 rounded-lg mb-4 flex items-center justify-center">
+                                                    <i className="fas fa-film text-3xl opacity-60"></i>
+                                                </div>
+                                                <h4 className="font-bold mb-2">{movie.title}</h4>
+                                                <div className="flex items-center gap-2 mb-2">
+                                                    <span className="bg-yellow-500 text-black px-2 py-1 rounded text-xs font-bold">
+                                                        ⭐ {movie.rating}
+                                                    </span>
+                                                    <span className="bg-blue-500 px-2 py-1 rounded text-xs">
+                                                        {movie.confidence.toFixed(0)}% Match
+                                                    </span>
+                                                </div>
+                                                <p className="text-sm text-gray-400 mb-3">{movie.description}</p>
+                                                <div className="flex gap-2">
+                                                    <button
+                                                        onClick={() => handleMovieAction(movie.movie_id, 'play')}
+                                                        className="bg-red-600 hover:bg-red-700 px-4 py-2 rounded text-sm font-semibold flex-1"
+                                                    >
+                                                        <i className="fas fa-play mr-2"></i>Play
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleMovieAction(movie.movie_id, 'like')}
+                                                        className="bg-gray-600 hover:bg-gray-500 px-3 py-2 rounded"
+                                                    >
+                                                        <i className="fas fa-plus"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="border-t border-gray-700 pt-6">
+                                    <h3 className="text-lg font-semibold mb-4">AI Insights</h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <div className="bg-blue-900 bg-opacity-50 p-4 rounded-lg">
+                                            <div className="text-2xl font-bold text-blue-400">{serviceMetrics.vertexAI.accuracy}</div>
+                                            <div className="text-sm text-gray-300">Model Accuracy</div>
+                                        </div>
+                                        <div className="bg-green-900 bg-opacity-50 p-4 rounded-lg">
+                                            <div className="text-2xl font-bold text-green-400">{serviceMetrics.vertexAI.requests}</div>
+                                            <div className="text-sm text-gray-300">AI Requests Today</div>
+                                        </div>
+                                        <div className="bg-purple-900 bg-opacity-50 p-4 rounded-lg">
+                                            <div className="text-2xl font-bold text-purple-400">{serviceMetrics.vertexAI.latency}</div>
+                                            <div className="text-sm text-gray-300">Response Time</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Analytics Modal */}
+                    {showAnalytics && (
+                        <div className="fixed inset-0 bg-black bg-opacity-90 z-50 flex items-center justify-center p-4">
+                            <div className="bg-gray-900 rounded-2xl p-8 max-w-6xl w-full max-h-[90vh] overflow-auto">
+                                <div className="flex justify-between items-center mb-6">
+                                    <h2 className="text-3xl font-bold flex items-center gap-3">
+                                        <span className="text-4xl">📊</span>
+                                        BigQuery Analytics Dashboard
+                                        <GCPServiceBadge service="bigQuery" metric="Queries" value="342" />
+                                    </h2>
+                                    <button
+                                        onClick={() => setShowAnalytics(false)}
+                                        className="text-gray-400 hover:text-white text-2xl"
+                                    >
+                                        ×
+                                    </button>
+                                </div>
+                                
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                                    <div className="bg-gradient-to-br from-blue-600 to-blue-800 p-6 rounded-xl">
+                                        <div className="text-3xl font-bold text-white">{(analyticsData.totalViews / 1000000).toFixed(1)}M</div>
+                                        <div className="text-blue-200">Total Views</div>
+                                        <div className="text-sm text-blue-300 mt-2">↗ +12% this week</div>
+                                    </div>
+                                    <div className="bg-gradient-to-br from-green-600 to-green-800 p-6 rounded-xl">
+                                        <div className="text-3xl font-bold text-white">{(analyticsData.activeUsers / 1000).toFixed(1)}k</div>
+                                        <div className="text-green-200">Active Users</div>
+                                        <div className="text-sm text-green-300 mt-2">↗ +8% this week</div>
+                                    </div>
+                                    <div className="bg-gradient-to-br from-purple-600 to-purple-800 p-6 rounded-xl">
+                                        <div className="text-3xl font-bold text-white">{analyticsData.averageRating}</div>
+                                        <div className="text-purple-200">Avg Rating</div>
+                                        <div className="text-sm text-purple-300 mt-2">↗ +0.2 this month</div>
+                                    </div>
+                                    <div className="bg-gradient-to-br from-orange-600 to-orange-800 p-6 rounded-xl">
+                                        <div className="text-3xl font-bold text-white">{(analyticsData.totalWatchTime / 60000).toFixed(1)}M</div>
+                                        <div className="text-orange-200">Watch Hours</div>
+                                        <div className="text-sm text-orange-300 mt-2">↗ +15% this week</div>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                                    <div className="bg-gray-800 p-6 rounded-xl">
+                                        <h3 className="text-xl font-bold mb-4">Top Genres by Views (BigQuery Analysis)</h3>
+                                        <div className="space-y-3">
+                                            {Object.entries(analyticsData.genreStats).map(([genre, data], index) => (
+                                                <div key={index} className="flex items-center gap-4">
+                                                    <div className="w-20 text-sm">{genre}</div>
+                                                    <div className="flex-1 bg-gray-700 rounded-full h-3">
+                                                        <div 
+                                                            className={`${['bg-red-500', 'bg-blue-500', 'bg-green-500', 'bg-yellow-500'][index]} h-3 rounded-full transition-all duration-1000`}
+                                                            style={{ width: `${data.percentage}%` }}
+                                                        ></div>
+                                                    </div>
+                                                    <div className="w-16 text-sm text-gray-400">{data.views.toLocaleString()}</div>
+                                                    <div className="w-12 text-sm text-gray-400">{data.percentage}%</div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-gray-800 p-6 rounded-xl">
+                                        <h3 className="text-xl font-bold mb-4">BigQuery Live Queries</h3>
+                                        <div className="space-y-3 max-h-48 overflow-y-auto">
+                                            {queryHistory.length > 0 ? queryHistory.map((query, index) => (
+                                                <div key={query.id} className="bg-gray-700 p-3 rounded-lg text-sm">
+                                                    <div className="flex items-center justify-between mb-2">
+                                                        <span className="text-green-400 font-semibold">✓ {query.status}</span>
+                                                        <span className="text-gray-400 text-xs">{query.processingTime}</span>
+                                                    </div>
+                                                    <div className="text-gray-300 text-xs font-mono bg-gray-800 p-2 rounded mb-2">
+                                                        {query.query.length > 80 ? query.query.substring(0, 80) + '...' : query.query}
+                                                    </div>
+                                                    <div className="flex justify-between text-xs text-gray-400">
+                                                        <span>Rows: {query.rowsReturned}</span>
+                                                        <span>Data: {query.dataProcessed}</span>
+                                                    </div>
+                                                </div>
+                                            )) : (
+                                                <div className="text-gray-400 text-center py-4">
+                                                    <i className="fas fa-database text-2xl mb-2"></i>
+                                                    <div>Waiting for BigQuery operations...</div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                                    <div className="bg-gray-800 p-6 rounded-xl">
+                                        <h3 className="text-xl font-bold mb-4">User Behavior Analytics</h3>
+                                        <div className="space-y-4">
+                                            <div className="flex justify-between items-center">
+                                                <span>Avg Session Duration</span>
+                                                <span className="font-bold text-blue-400">{analyticsData.userBehavior.avgSessionDuration} min</span>
+                                            </div>
+                                            <div className="flex justify-between items-center">
+                                                <span>Bounce Rate</span>
+                                                <span className="font-bold text-red-400">{analyticsData.userBehavior.bounceRate}%</span>
+                                            </div>
+                                            <div className="flex justify-between items-center">
+                                                <span>Return Users</span>
+                                                <span className="font-bold text-green-400">{analyticsData.userBehavior.returnUsers}%</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-gray-800 p-6 rounded-xl">
+                                        <h3 className="text-xl font-bold mb-4">Peak Hours Analysis</h3>
+                                        <div className="space-y-3">
+                                            {analyticsData.peakHours.map((item, index) => (
+                                                <div key={index} className="flex items-center justify-between">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className={`w-3 h-3 ${['bg-green-500', 'bg-blue-500', 'bg-purple-500', 'bg-indigo-500'][index]} rounded-full`}></div>
+                                                        <span className="text-sm">{item.hour}</span>
+                                                    </div>
+                                                    <span className="font-bold text-lg">{(item.users / 1000).toFixed(1)}k</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="border-t border-gray-700 pt-6">
+                                    <h3 className="text-lg font-semibold mb-4">BigQuery Performance Metrics</h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                        <div className="bg-blue-900 bg-opacity-50 p-4 rounded-lg">
+                                            <div className="text-xl font-bold text-blue-400">{serviceMetrics.bigQuery.queries}</div>
+                                            <div className="text-sm text-gray-300">Queries Executed</div>
+                                            <div className="text-xs text-blue-300 mt-1">Real-time processing</div>
+                                        </div>
+                                        <div className="bg-green-900 bg-opacity-50 p-4 rounded-lg">
+                                            <div className="text-xl font-bold text-green-400">{serviceMetrics.bigQuery.dataProcessed}</div>
+                                            <div className="text-sm text-gray-300">Data Processed</div>
+                                            <div className="text-xs text-green-300 mt-1">Today total</div>
+                                        </div>
+                                        <div className="bg-purple-900 bg-opacity-50 p-4 rounded-lg">
+                                            <div className="text-xl font-bold text-purple-400">2.3s</div>
+                                            <div className="text-sm text-gray-300">Avg Query Time</div>
+                                            <div className="text-xs text-purple-300 mt-1">Sub-second for most</div>
+                                        </div>
+                                        <div className="bg-orange-900 bg-opacity-50 p-4 rounded-lg">
+                                            <div className="text-xl font-bold text-orange-400">{serviceMetrics.bigQuery.cost}</div>
+                                            <div className="text-sm text-gray-300">Daily Cost</div>
+                                            <div className="text-xs text-orange-300 mt-1">Optimized queries</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Analytics Panel */}
+                    <div className="fixed right-4 top-24 w-80 max-h-[calc(100vh-200px)] bg-gray-900 bg-opacity-95 rounded-lg backdrop-blur-lg border border-gray-700 z-40">
+                        <div className="p-4 border-b border-gray-700">
+                            <h3 className="font-semibold flex items-center gap-2">
+                                <span className="text-yellow-400">📊</span>
+                                Analytics (BigQuery)
+                                <div className="w-2 h-2 bg-yellow-400 rounded-full pulse"></div>
+                            </h3>
+                        </div>
+                        
+                        <div className="p-4 space-y-4">
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="text-center">
+                                    <div className="text-2xl font-bold text-blue-400">2.5M</div>
+                                    <div className="text-xs text-gray-400">Total Views</div>
+                                </div>
+                                <div className="text-center">
+                                    <div className="text-2xl font-bold text-green-400">15.8k</div>
+                                    <div className="text-xs text-gray-400">Active Users</div>
+                                </div>
+                            </div>
+                            
+                            <div className="space-y-2">
+                                <div className="flex justify-between">
+                                    <span className="text-sm">Cache Hit Rate</span>
+                                    <span className="text-sm font-bold text-red-400">{serviceMetrics.redis.hitRate}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-sm">AI Accuracy</span>
+                                    <span className="text-sm font-bold text-blue-400">{serviceMetrics.vertexAI.accuracy}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-sm">Event Throughput</span>
+                                    <span className="text-sm font-bold text-green-400">{serviceMetrics.pubSub.messages}/min</span>
+                                </div>
+                            </div>
+                            
+                            <div className="border-t border-gray-700 pt-4">
+                                <h4 className="text-sm font-bold mb-2">GCP Service Health</h4>
+                                <div className="space-y-2">
+                                    {Object.entries(GCP_SERVICES).map(([key, service]) => (
+                                        <div key={key} className="flex items-center justify-between">
+                                            <span className="text-xs flex items-center gap-2">
+                                                {service.icon} {service.name}
+                                            </span>
+                                            <div className="w-2 h-2 bg-green-400 rounded-full"></div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Enhanced Demo Info */}
+                    <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-gradient-to-r from-blue-900 via-purple-900 to-red-900 rounded-xl p-6 z-40 border border-white border-opacity-20 max-w-4xl">
+                        <h3 className="font-bold mb-3 flex items-center gap-2 text-lg">
+                            <span className="text-2xl">☁</span>
+                            GCP-Powered Streaming Platform Demo
+                        </h3>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                            <div className="text-center">
+                                <div className="text-2xl mb-1">🧠</div>
+                                <div className="font-semibold">Vertex AI</div>
+                                <div className="text-xs text-blue-300">ML Recommendations</div>
+                            </div>
+                            <div className="text-center">
+                                <div className="text-2xl mb-1">⚡</div>
+                                <div className="font-semibold">Redis Cache</div>
+                                <div className="text-xs text-red-300">Sub-ms Response</div>
+                            </div>
+                            <div className="text-center">
+                                <div className="text-2xl mb-1">📊</div>
+                                <div className="font-semibold">BigQuery</div>
+                                <div className="text-xs text-yellow-300">Real-time Analytics</div>
+                            </div>
+                            <div className="text-center">
+                                <div className="text-2xl mb-1">📡</div>
+                                <div className="font-semibold">Pub/Sub</div>
+                                <div className="text-xs text-green-300">Event Streaming</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

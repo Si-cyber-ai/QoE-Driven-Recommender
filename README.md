@@ -1,4 +1,4 @@
-# CNAI Streaming Recommendation Platform
+# StreamAI – Real-Time QoE-Aware Streaming Recommendation Platform
 
 A real-time content recommendation platform for streaming services that combines collaborative filtering with QoE (Quality of Experience) optimization. Built on GCP with BigQuery ML, Vertex AI, Redis, and Pub/Sub.
 
